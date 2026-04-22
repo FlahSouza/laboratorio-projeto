@@ -173,3 +173,24 @@ Contexto: O projeto usa integraçao opcional de LLM
 Objetivo: Criar arquivo .env.example com variaveis necessarias e valores placeholder seguros.
 Estilo: Minimalista.
 Resposta: Apenas conteudo do arquivo 
+
+##Prompt 3 - Revisao de README
+Analise meu README e responda:
+1) O que falta para ser reproduzivel em maquina limpa?
+2) Quais sessoes estao fracas para onboardng tecnico?
+3) Como melhorar a secao de uso da IA?
+Resposta: Lista Completa
+
+##Prompt 4 - Checklist de RElease
+
+Contexto: Vou publicar a versao v1.0.0 no Github
+Objetivo: Gerar checklist final com os itens tecnicos e de documentacao para release.
+Estilo: Checkbox Markdown
+Resposta: Lista Completa.
+
+
+##Prompt 5 - Script de demo tecnica
+Conxtexto: Preciso apresentar o MVP em 5 minutos para stakeholders tecnicos.
+Objetivo: Criar roteiro com tempos por bloco e comandos para mostrar no terminal.
+Estilo: Direto, sem marketing.
+Resposta: Roteiro em markdown em um arquivo em docs, mas esse arquivo nao pode subir para o github.
