@@ -189,3 +189,46 @@ def test_delete_nonexistent_task_returns_404(client: TestClient):
     response = client.delete(f"/tasks/{fake_id}")
 
     assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# GET /health
+# ---------------------------------------------------------------------------
+
+
+def test_health_returns_200():
+    """Verifica o endpoint de health sem override de dependências."""
+    with TestClient(app) as c:
+        response = c.get("/health")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["status"] == "ok"
+    assert "timestamp" in body
+
+
+# ---------------------------------------------------------------------------
+# deps.py — funções reais sem dependency_overrides
+# ---------------------------------------------------------------------------
+
+
+def test_deps_get_task_service_returns_task_service_instance():
+    """Garante que get_task_service instancia TaskService sem override."""
+    from app.api.deps import get_task_service
+    from app.services.task_service import TaskService
+
+    service = get_task_service()
+    assert isinstance(service, TaskService)
+
+
+def test_deps_returns_same_repository_instance():
+    """lru_cache garante singleton do repositório entre chamadas."""
+    from app.api.deps import _get_repository
+
+    assert _get_repository() is _get_repository()
+
+
+def test_deps_returns_same_advisor_instance():
+    """lru_cache garante singleton do advisor entre chamadas."""
+    from app.api.deps import _get_advisor
+
+    assert _get_advisor() is _get_advisor()
