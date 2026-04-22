@@ -27,6 +27,8 @@ Micro-API RESTful para gestão de tarefas com priorização assistida por IA, vo
 | Testes | Pytest + HTTPX |
 | IA (opcional) | OpenAI API — `gpt-4o-mini` |
 
+> **Makefile disponível:** `make run`, `make test`, `make install` são atalhos para os comandos abaixo.
+
 ---
 
 ## Arquitetura
@@ -51,13 +53,17 @@ tests/
 └── test_priority_advisor.py # Testes do PriorityAdvisor (heurística + fallback)
 ```
 
+**Decisões de design:**
+- `PriorityAdvisor` é separado do `TaskService` para que a lógica de IA possa ser substituída ou desabilitada sem afetar o CRUD
+- `TaskRepository` encapsula o store em memória para facilitar a troca por SQLite/PG no futuro (ver v0.2)
+
 **Fluxo de dados:**
 
 ```
 Cliente HTTP
   └─► TaskRouter
         └─► TaskService
-              ├─► PriorityAdvisor  ──► OpenAI (opcional, com fallback)
+              ├─► PriorityAdvisor  ──► OpenAI (opcional, com fallback heurístico)
               └─► TaskRepository  ──► Store em memória
 ```
 
@@ -94,11 +100,18 @@ cp .env.example .env             # edite conforme necessário
 
 ```bash
 uvicorn app.main:app --reload
+# Porta em uso? Adicione: --port 8001
 ```
 
 API disponível em `http://localhost:8000`
 Documentação interativa: `http://localhost:8000/docs`
 Health check: `http://localhost:8000/health`
+
+**Verificação rápida:**
+```bash
+curl http://localhost:8000/health
+# Esperado: {"status": "ok"}
+```
 
 ---
 
@@ -178,7 +191,19 @@ Classifica por palavras-chave no título e descrição:
 
 ### Modo com `OPENAI_API_KEY`
 
-Quando a variável está definida, o advisor consulta `gpt-4o-mini` com timeout de 5 segundos. Em caso de falha (rede, rate limit, resposta inválida), o sistema aplica automaticamente a heurística local — sem interromper a requisição.
+Quando a variável está definida, o advisor consulta `gpt-4o-mini` com timeout de 5 segundos.
+
+**Prompt enviado ao modelo:**
+```
+Classifique a prioridade da tarefa como exatamente uma das opções: 'low', 'medium' ou 'high'.
+Título: {title}
+Descrição: {description}
+Responda apenas com a palavra da prioridade, sem explicação.
+```
+
+Em caso de falha (rede, rate limit, resposta fora do enum), o sistema aplica automaticamente a heurística local — sem interromper a requisição.
+
+**Custo estimado:** ~$0,0001 por tarefa criada com `gpt-4o-mini`.
 
 ---
 
@@ -189,6 +214,7 @@ pytest                              # todos os testes
 pytest tests/test_task_routes.py -v
 pytest tests/test_task_service.py -v
 pytest tests/test_priority_advisor.py -v
+pytest --cov=app --cov-report=term-missing  # com cobertura
 ```
 
 | Suite | Testes | Cobertura |
@@ -220,96 +246,7 @@ pytest tests/test_priority_advisor.py -v
 | v0.4 | Logs estruturados e métricas de uso |
 | v1.0 | Containerização com Docker e pipeline CI/CD |
 
-## Stack
-
-| Camada | Tecnologia |
-|---|---|
-| Framework | [FastAPI](https://fastapi.tiangolo.com/) |
-| Linguagem | Python 3.12+ |
-| Validação | Pydantic v2 |
-| Servidor | Uvicorn |
-| Testes | Pytest + httpx |
-| IA | OpenAI API (GPT-4o) |
-
-## Como rodar localmente
-
-### Pré-requisitos
-
-- Python 3.12+
-- Chave de API da OpenAI
-
-### Instalação
-
-```bash
-# Clone o repositório
-git clone <url-do-repositorio>
-cd Laboratorio-Projeto
-
-# Ative o ambiente virtual
-source .venv/bin/activate
-
-# Instale as dependências
-pip install -r requirements.txt
-
-# Configure as variáveis de ambiente
-cp .env.example .env
-# Edite o .env com sua OPENAI_API_KEY
-```
-
-### Executando
-
-```bash
-uvicorn app.main:app --reload
-```
-
-A documentação interativa estará disponível em `http://localhost:8000/docs`.
-
-### Testes
-
-```bash
-pytest
-```
-
-## Estrutura do Projeto
-
-```
-.
-├── app/
-│   ├── main.py          # Entry point da aplicação
-│   ├── routers/         # Endpoints organizados por domínio
-│   ├── models/          # Modelos Pydantic
-│   ├── services/        # Lógica de negócio e integração com IA
-│   └── core/            # Configurações e dependências
-├── tests/
-├── .env.example
-├── requirements.txt
-└── README.md
-```
-
-## Roadmap
-
-### v0.1 — MVP (atual)
-- [ ] CRUD de tarefas
-- [ ] Endpoint de priorização via IA
-- [ ] Documentação automática via Swagger
-
-### v0.2 — Persistência
-- [ ] Integração com banco de dados (SQLite → PostgreSQL)
-- [ ] Migrações com Alembic
-
-### v0.3 — Autenticação
-- [ ] Autenticação JWT
-- [ ] Controle de acesso por usuário
-
-### v0.4 — Qualidade & Observabilidade
-- [ ] Cobertura de testes ≥ 80%
-- [ ] Logs estruturados
-- [ ] Health check e métricas básicas
-
-### v1.0 — Produção
-- [ ] Containerização com Docker
-- [ ] CI/CD pipeline
-- [ ] Deploy em cloud
+---
 
 ## Licença
 
