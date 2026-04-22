@@ -151,3 +151,64 @@ def test_llm_is_not_called_without_api_key(advisor: PriorityAdvisor, monkeypatch
     with patch.object(advisor, "_suggest_via_llm") as mock_llm:
         advisor.suggest(_payload("Qualquer"))
     mock_llm.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Caminho feliz do _suggest_via_llm com client OpenAI mockado
+# ---------------------------------------------------------------------------
+
+
+def _make_openai_mock(priority_text: str) -> MagicMock:
+    """Monta mock completo do client OpenAI simulando resposta válida."""
+    message = MagicMock()
+    message.content = priority_text
+    choice = MagicMock()
+    choice.message = message
+    response = MagicMock()
+    response.choices = [choice]
+
+    client_mock = MagicMock()
+    client_mock.chat.completions.create.return_value = response
+    return client_mock
+
+
+@pytest.mark.parametrize("llm_response,expected", [
+    ("high", TaskPriority.high),
+    ("medium", TaskPriority.medium),
+    ("low", TaskPriority.low),
+    ("  HIGH\n", TaskPriority.high),   # valida strip + lower
+])
+def test_suggest_via_llm_parses_response_correctly(advisor: PriorityAdvisor, monkeypatch, llm_response, expected):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    with patch("openai.OpenAI", return_value=_make_openai_mock(llm_response)):
+        result = advisor._suggest_via_llm(_payload("Qualquer tarefa"))
+    assert result == expected
+
+
+def test_suggest_via_llm_sends_title_and_description_in_prompt(advisor: PriorityAdvisor, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    client_mock = _make_openai_mock("medium")
+    with patch("openai.OpenAI", return_value=client_mock):
+        advisor._suggest_via_llm(_payload("Meu titulo", "Minha descricao"))
+
+    call_kwargs = client_mock.chat.completions.create.call_args
+    prompt_content = call_kwargs.kwargs["messages"][0]["content"]
+    assert "Meu titulo" in prompt_content
+    assert "Minha descricao" in prompt_content
+
+
+def test_suggest_via_llm_uses_sem_descricao_when_description_is_none(advisor: PriorityAdvisor, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    client_mock = _make_openai_mock("low")
+    with patch("openai.OpenAI", return_value=client_mock):
+        advisor._suggest_via_llm(_payload("So titulo"))
+
+    prompt_content = client_mock.chat.completions.create.call_args.kwargs["messages"][0]["content"]
+    assert "Sem descri" in prompt_content
+
+
+def test_suggest_via_llm_returns_none_when_response_is_invalid_enum(advisor: PriorityAdvisor, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    with patch("openai.OpenAI", return_value=_make_openai_mock("urgente")):
+        result = advisor._suggest_via_llm(_payload("Qualquer"))
+    assert result is None
